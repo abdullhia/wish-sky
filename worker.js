@@ -71,6 +71,36 @@ async function handleApi(request, env, path, url) {
     return json({ slug, name, title }, 201, [cookieHeader(ownerCookie(slug), token)]);
   }
 
+  // pages bound to this browser (valid owner sessions only)
+  if (path === '/api/my/pages' && method === 'GET') {
+    const raw = request.headers.get('Cookie') || '';
+    const slugs = [];
+    for (const part of raw.split(';')) {
+      const [k] = part.trim().split('=');
+      if (k && k.startsWith('ws_p_')) {
+        const s = k.slice(5);
+        if (/^[a-z0-9-]{2,24}$/.test(s) && !slugs.includes(s)) slugs.push(s);
+      }
+    }
+    const valid = [];
+    const cookies = [];
+    for (const s of slugs) {
+      const cname = ownerCookie(s);
+      if (await touchSession(request, env, cname, 'page:' + s)) {
+        valid.push(s);
+        cookies.push(cookieHeader(cname, readCookie(request, cname)));
+      }
+    }
+    if (!valid.length) return json({ pages: [] });
+    const placeholders = valid.map(() => '?').join(',');
+    const rows = (await env.DB.prepare(
+      `SELECT p.slug, p.name, p.title, p.unlock_date, p.created_at,
+              (SELECT COUNT(*) FROM messages m WHERE m.slug = p.slug AND m.hidden = 0) AS msg_count
+       FROM pages p WHERE p.slug IN (${placeholders}) ORDER BY p.created_at DESC`
+    ).bind(...valid).all()).results || [];
+    return json({ pages: rows.map(p => ({ ...p, locked: !isUnlocked(p) })) }, 200, cookies);
+  }
+
   // super admin login
   if (path === '/api/super/login' && method === 'POST') {
     const body = await readJson(request);
@@ -260,6 +290,11 @@ async function publicPage(request, env, page) {
       'SELECT id, name, text, color, created_at, pinned FROM messages WHERE slug = ? AND hidden = 0 ORDER BY created_at ASC'
     ).bind(page.slug).all()).results || [];
   }
+  const cookies = [];
+  const token = owner ? readCookie(request, ownerCookie(page.slug)) : '';
+  if (owner && token && await touchSession(request, env, ownerCookie(page.slug), 'page:' + page.slug)) {
+    cookies.push(cookieHeader(ownerCookie(page.slug), token));
+  }
   return json({
     page: {
       ...publicFields(page),
@@ -270,7 +305,7 @@ async function publicPage(request, env, page) {
     },
     starCount,
     messages
-  });
+  }, 200, cookies);
 }
 
 function isUnlocked(page) {
@@ -378,6 +413,21 @@ async function checkSession(request, env, cookieName, scope) {
   const row = await env.DB.prepare('SELECT scope, expires_at FROM sessions WHERE token = ?').bind(token).first();
   if (!row || row.scope !== scope) return false;
   if (new Date(row.expires_at).getTime() < Date.now()) return false;
+  return true;
+}
+
+// Keep an active owner/browser binding alive as long as they keep returning.
+async function touchSession(request, env, cookieName, scope) {
+  const token = readCookie(request, cookieName);
+  if (!token) return false;
+  const row = await env.DB.prepare('SELECT scope, expires_at FROM sessions WHERE token = ?').bind(token).first();
+  if (!row || row.scope !== scope) return false;
+  const exp = new Date(row.expires_at).getTime();
+  if (exp < Date.now()) return false;
+  if (exp - Date.now() < 15 * 86400 * 1000) {
+    const newExp = new Date(Date.now() + SESSION_DAYS * 86400 * 1000).toISOString();
+    await env.DB.prepare('UPDATE sessions SET expires_at = ? WHERE token = ?').bind(newExp, token).run();
+  }
   return true;
 }
 

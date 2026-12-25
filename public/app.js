@@ -38,6 +38,7 @@
       $('landingView').hidden = false;
       $('skyPanel').hidden = true;
       $('manageBtn').hidden = true;
+      loadMyPages();
     }
     drawSkyCanvas();
     window.addEventListener('resize', debounce(() => {
@@ -163,6 +164,31 @@
       ? 'اضغط على أي نجمة لفتح رسالتها.'
       : 'نجوم تضيء في السماء، ورسائلها محفوظة لصاحب السماء فقط.';
     renderStars();
+  }
+
+  // ---------- pages bound to this browser ----------
+  async function loadMyPages() {
+    const box = $('myPagesBox');
+    try {
+      const data = await api('/api/my/pages');
+      const pages = data.pages || [];
+      box.hidden = pages.length === 0;
+      if (!pages.length) return;
+      $('myPagesList').innerHTML = pages.map(p =>
+        '<a class="my-page-card" href="/p/' + encodeURIComponent(p.slug) + '">' +
+          '<span class="my-page-dot">✦</span>' +
+          '<span class="my-page-info">' +
+            '<strong>' + escapeHtml(p.name) + '</strong>' +
+            '<small>' + Number(p.msg_count || 0) + ' نجمة · ' +
+              (p.locked ? 'تفتح: ' + escapeHtml(formatDate(p.unlock_date)) : 'مفتوحة لك') +
+            '</small>' +
+          '</span>' +
+          '<span class="my-page-arrow">←</span>' +
+        '</a>'
+      ).join('');
+    } catch {
+      box.hidden = true;
+    }
   }
 
   // ---------- create / goto ----------

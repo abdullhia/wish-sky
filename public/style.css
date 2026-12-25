@@ -285,6 +285,23 @@ code{word-break:break-all}
 .locked-box h5{margin:0 0 10px;font-size:19px;color:#fff3cf;font-family:"Changa","Cairo",sans-serif}
 .locked-box p{margin:6px 0;color:#dbe6ff;line-height:1.8}
 
+/* linked pages on landing */
+.my-pages{margin-top:26px;padding-top:22px;border-top:1px solid var(--line);text-align:right}
+.my-pages-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.my-pages-head h3{margin:0;font-size:20px;font-family:"Changa","Cairo",sans-serif;color:#fff3cf}
+.my-pages-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.my-page-card{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;
+  background:rgba(255,255,255,.05);border:1px solid rgba(246,212,122,.22);
+  text-decoration:none;color:var(--ink);transition:.18s;
+}
+.my-page-card:hover{background:rgba(246,212,122,.12);border-color:rgba(246,212,122,.45);transform:translateY(-2px)}
+.my-page-dot{color:var(--accent);font-size:20px}
+.my-page-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.my-page-info strong{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.my-page-info small{color:#b9c8ea;font-size:12px}
+.my-page-arrow{color:var(--accent);font-size:18px}
+
 /* toast */
 .toast{
   position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(16px);

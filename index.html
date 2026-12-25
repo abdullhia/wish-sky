@@ -1,0 +1,286 @@
+﻿<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>سماي | رسائل تضيء لي</title>
+  <meta name="description" content="صفحة شخصية تستقبل نجوم ورسائل من الأصدقاء.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Changa:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="bg">
+    <div class="nebula nebula-a"></div>
+    <div class="nebula nebula-b"></div>
+    <canvas id="sky" aria-hidden="true"></canvas>
+  </div>
+
+  <header class="topbar">
+    <button class="brand" id="brandBtn" aria-label="سماي">
+      <span class="brand-mark">✦</span>
+      <span class="brand-name" id="brandName">سماي</span>
+    </button>
+    <div class="top-actions">
+      <button class="ghost-btn" id="aboutBtn">وش الفكرة؟</button>
+      <button class="ghost-btn" id="adminEntryBtn">لوحة المالك</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="hero card-glass">
+      <p class="eyebrow">مساحة خاصة</p>
+      <h1 id="ownerTitle">خلّوا سمائي تمتلئ بنجومكم</h1>
+      <p class="lead" id="ownerSubtitle">اكتب لي رسالة قصيرة، واختر نجمتك، وخلّها تضيء هنا. كل نجمة تحمل كلمة حلوة توصلني.</p>
+      <div class="hero-stats">
+        <div class="stat">
+          <span class="stat-num" id="statStars">0</span>
+          <span class="stat-label">نجمة وصلت</span>
+        </div>
+        <div class="stat">
+          <span class="stat-num" id="statStatus">مفتوحة</span>
+          <span class="stat-label">حالة السماء</span>
+        </div>
+      </div>
+      <div class="hero-actions">
+        <button class="primary-btn" id="openSendBtn">أرسل نجمة</button>
+        <button class="secondary-btn" id="copyLinkBtn">نسخ رابط الصفحة</button>
+      </div>
+      <p class="tiny-note" id="publicNote">الرسائل تُحفظ على هذا الجهاز. لربطها بزوار الإنترنت أضف Webhook من لوحة المالك.</p>
+    </section>
+
+    <section class="sky-panel card-glass">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">السماء</p>
+          <h2>نجوم الرسائل</h2>
+        </div>
+        <div class="panel-head-actions">
+          <span class="pill" id="visibilityPill">العرض: حسب الإعداد</span>
+        </div>
+      </div>
+      <div class="sky-stage" id="skyStage" aria-label="سماء النجوم" role="img">
+        <div class="sky-stage-inner" id="starsLayer"></div>
+        <div class="sky-empty" id="emptyState">
+          <div class="empty-orbit">✦</div>
+          <p>لسه السماء هادية... كن أول من يرسل نجمة.</p>
+        </div>
+      </div>
+      <p class="tiny-note center">اضغط على أي نجمة لفتح رسالتها.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>صُنعت لتكون مساحة خاصة ودافئة.</span>
+    <button class="link-btn" id="footerAdminBtn">دخول المالك</button>
+  </footer>
+
+  <!-- Send Modal -->
+  <div class="modal" id="sendModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="sendModal"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="sendTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">نجمة جديدة</p>
+          <h3 id="sendTitle">اكتب رسالتك</h3>
+        </div>
+        <button class="icon-btn" data-close="sendModal" aria-label="إغلاق">×</button>
+      </div>
+      <form id="sendForm" class="form">
+        <label class="field">
+          <span>اسمك</span>
+          <input type="text" id="senderName" maxlength="30" placeholder="مثال: أبو فلان" required>
+        </label>
+        <label class="field">
+          <span>الرسالة</span>
+          <textarea id="messageText" maxlength="220" rows="4" placeholder="اكتب كلمة حلوة..." required></textarea>
+          <small class="char-count"><span id="charCount">0</span>/220</small>
+        </label>
+        <div class="field">
+          <span>لون النجمة</span>
+          <div class="color-picks" id="colorPicks">
+            <button type="button" class="color-pick selected" data-color="gold" style="--c:#f6d47a"><span></span>ذهبي</button>
+            <button type="button" class="color-pick" data-color="mint" style="--c:#8ee6c8"><span></span>نعناعي</button>
+            <button type="button" class="color-pick" data-color="rose" style="--c:#ff9ec0"><span></span>وردي</button>
+            <button type="button" class="color-pick" data-color="sky" style="--c:#8ecbff"><span></span>سماوي</button>
+            <button type="button" class="color-pick" data-color="lilac" style="--c:#c7a7ff"><span></span>ليلكي</button>
+          </div>
+        </div>
+        <p class="form-error" id="sendError" role="alert"></p>
+        <div class="form-actions">
+          <button type="button" class="secondary-btn" data-close="sendModal">إلغاء</button>
+          <button type="submit" class="primary-btn">إطلاق النجمة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Message Modal -->
+  <div class="modal" id="viewModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="viewModal"></div>
+    <div class="modal-card modal-card-small" role="dialog" aria-modal="true" aria-labelledby="viewTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">رسالة من نجمة</p>
+          <h3 id="viewTitle">نجمة</h3>
+        </div>
+        <button class="icon-btn" data-close="viewModal" aria-label="إغلاق">×</button>
+      </div>
+      <div class="view-message">
+        <p class="view-text" id="viewText"></p>
+        <div class="view-meta">
+          <span id="viewFrom"></span>
+          <span id="viewDate"></span>
+        </div>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="secondary-btn" id="deleteFromViewBtn" style="display:none">حذف</button>
+        <button type="button" class="primary-btn" data-close="viewModal">حسناً</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- About Modal -->
+  <div class="modal" id="aboutModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="aboutModal"></div>
+    <div class="modal-card modal-card-small" role="dialog" aria-modal="true" aria-labelledby="aboutTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">الفكرة</p>
+          <h3 id="aboutTitle">وش هي "سماي"؟</h3>
+        </div>
+        <button class="icon-btn" data-close="aboutModal" aria-label="إغلاق">×</button>
+      </div>
+      <div class="about-body">
+        <p>صفحة شخصية بسيطة: الناس يرسلون لك نجوم، وكل نجمة داخلها رسالة.</p>
+        <ul class="about-list">
+          <li>تشارك الرابط مع اللي تحب.</li>
+          <li>كل شخص يكتب رسالة ويختار لون نجمته.</li>
+          <li>تقدر تفتح الرسائل الحين أو تخليها تنفتح بتاريخ تحدده.</li>
+          <li>لوحة المالك تعطيك تحكم كامل بالمحتوى والإعدادات.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div class="modal" id="loginModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="loginModal"></div>
+    <div class="modal-card modal-card-small" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">خاص</p>
+          <h3 id="loginTitle">دخول المالك</h3>
+        </div>
+        <button class="icon-btn" data-close="loginModal" aria-label="إغلاق">×</button>
+      </div>
+      <form id="loginForm" class="form">
+        <label class="field">
+          <span>رمز الدخول</span>
+          <input type="password" id="adminPassInput" placeholder="أدخل الرمز" autocomplete="current-password">
+        </label>
+        <p class="tiny-note">الرمز الافتراضي: <code>admin123</code> (غيّره من اللوحة بعد الدخول).</p>
+        <p class="form-error" id="loginError" role="alert"></p>
+        <div class="form-actions">
+          <button type="submit" class="primary-btn">دخول</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Admin Panel Modal -->
+  <div class="modal" id="adminModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="adminModal"></div>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+      <div class="modal-head">
+        <div>
+          <p class="eyebrow">الإدارة</p>
+          <h3 id="adminTitle">لوحة المالك</h3>
+        </div>
+        <div class="modal-head-actions">
+          <button class="ghost-btn small" id="logoutBtn">خروج</button>
+          <button class="icon-btn" data-close="adminModal" aria-label="إغلاق">×</button>
+        </div>
+      </div>
+
+      <div class="admin-grid">
+        <section class="admin-section">
+          <h4>إعدادات الصفحة</h4>
+          <label class="field">
+            <span>اسم المساحة</span>
+            <input type="text" id="setBrandName" maxlength="24" placeholder="سماي">
+          </label>
+          <label class="field">
+            <span>العنوان الرئيسي</span>
+            <input type="text" id="setOwnerTitle" maxlength="70" placeholder="خلّوا سمائي تمتلئ بنجومكم">
+          </label>
+          <label class="field">
+            <span>الوصف</span>
+            <textarea id="setOwnerSubtitle" rows="3" maxlength="180" placeholder="وصف قصير"></textarea>
+          </label>
+          <label class="field">
+            <span>رمز دخول المالك (غيّره)</span>
+            <input type="text" id="setAdminPass" maxlength="40" placeholder="رمز جديد">
+          </label>
+          <button class="primary-btn" id="saveSettingsBtn">حفظ الإعدادات</button>
+        </section>
+
+        <section class="admin-section">
+          <h4>التحكم بالرسائل</h4>
+          <label class="field">
+            <span>استقبال رسائل جديدة</span>
+            <select id="setAccepting">
+              <option value="true">مفتوح</option>
+              <option value="false">مغلق</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>عرض الرسائل للزوار</span>
+            <select id="setVisibility">
+              <option value="open">مفتوح الآن</option>
+              <option value="locked">مقفلة حتى تاريخ</option>
+              <option value="admin">للمالك فقط</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>تاريخ الفتح (عند اختيار "مقفلة حتى تاريخ")</span>
+            <input type="datetime-local" id="setUnlockDate">
+          </label>
+          <label class="field">
+            <span>Webhook اختياري (لاستقبال الرسائل خارجياً)</span>
+            <input type="url" id="setWebhook" placeholder="https://...">
+          </label>
+          <div class="admin-actions-row">
+            <button class="secondary-btn" id="exportBtn">تصدير JSON</button>
+            <label class="secondary-btn file-label">
+              استيراد JSON
+              <input type="file" id="importInput" accept="application/json" hidden>
+            </label>
+          </div>
+          <button class="danger-btn" id="clearAllBtn">حذف كل الرسائل</button>
+          <p class="tiny-note" id="adminNote"></p>
+        </section>
+      </div>
+
+      <section class="admin-section admin-messages">
+        <div class="admin-messages-head">
+          <h4>الرسائل المستلمة (<span id="adminCount">0</span>)</h4>
+          <div class="admin-actions-row">
+            <select id="adminFilter" class="small-select">
+              <option value="all">الكل</option>
+              <option value="pinned">المثبتة</option>
+              <option value="hidden">المخفية</option>
+            </select>
+          </div>
+        </div>
+        <div class="messages-list" id="messagesList"></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

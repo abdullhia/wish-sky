@@ -35,15 +35,15 @@
     <section class="hero card-glass" id="landingView">
       <p class="eyebrow">مساحة خاصة لكل واحد</p>
       <h1>كل واحد وسماه...</h1>
-      <p class="lead">افتح سماك باسمك، شارك الرابط مع اللي تحب، وخلّيهم يرسلون لك نجوم ومعها رسائل تضيء عندك. بدون هدايا ولا تمر، بس كلمات حلوة.</p>
+      <p class="lead">افتح سماك باسمك، شارك الرابط مع اللي تحب، وخلّيهم يرسلون لك نجوم ومعها رسائل. الرسائل وأسماء المرسلين سرّية: ما يشوفها إلا أنت بعد التاريخ اللي تحدده، والمالك العام.</p>
       <div class="hero-actions">
         <button class="primary-btn" id="openCreateBtn">أنشئ سماي الخاص</button>
         <button class="secondary-btn" id="openGotoBtn">عندي رابط صفحة</button>
       </div>
       <div class="landing-features">
-        <div><span>✦</span> رابط خاص لكل شخص</div>
-        <div><span>✦</span> لوحة إدارة لصاحب الصفحة</div>
-        <div><span>✦</span> تحكم بموعد فتح الرسائل</div>
+        <div><span>✦</span> رابط خاص لكل شخص، والكل يقدر يرسل</div>
+        <div><span>✦</span> الرسائل والمرسلون سريون تماماً عن الزوار</div>
+        <div><span>✦</span> صاحب السماء يحدد موعد فتح رسائله</div>
       </div>
     </section>
 
@@ -58,7 +58,7 @@
           <span class="stat-label">نجمة وصلت</span>
         </div>
         <div class="stat">
-          <span class="stat-num" id="statStatus">مفتوحة</span>
+          <span class="stat-num" id="statStatus">مفتوحة للإرسال</span>
           <span class="stat-label">حالة السماء</span>
         </div>
       </div>
@@ -112,6 +112,8 @@
           <textarea id="crSubtitle" rows="2" maxlength="180" placeholder="اكتب لي رسالة وخلّ نجمتك تضيء هنا"></textarea></label>
         <label class="field"><span>رمز خاص لإدارة صفحتك (احفظه)</span>
           <input type="text" id="crPass" maxlength="60" placeholder="4 أحرف على الأقل" required></label>
+        <label class="field"><span>تاريخ فتح الرسائل لك (اختياري — قبل الموعد ما تشوفها)</span>
+          <input type="datetime-local" id="crUnlockDate"></label>
         <p class="form-error" id="createError" role="alert"></p>
         <div class="form-actions">
           <button type="button" class="secondary-btn" data-close="createModal">إلغاء</button>
@@ -194,12 +196,12 @@
         <button class="icon-btn" data-close="aboutModal" aria-label="إغلاق">×</button>
       </div>
       <div class="about-body">
-        <p>كل شخص يقدر يفتح سماء خاصة باسمه، ويشارك رابطها مع أصحابه. الأصدقاء يرسلون نجوم ومعها رسائل، وصاحب السماء يقدر يتحكم فيها بالكامل.</p>
+        <p>كل شخص يقدر يفتح سماء خاصة باسمه، ويشارك رابطها مع أصحابه. الجميع يقدر يرسل نجمة ومعها رسالة، بس الرسائل وأسماء المرسلين ما تظهر لأحد غير صاحب السماء والمالك العام.</p>
         <ul class="about-list">
           <li>أنشئ سماك واحفظ الرمز الخاص بك (بدون تسجيل إيميل).</li>
-          <li>انشر الرابط: كل اللي يفتحه يقدر يرسل لك نجمة.</li>
-          <li>من لوحة الإدارة تقدر تفتح/تقفل الاستقبال، وتحدد موعد فتح الرسائل، وتثبّت أو تخفي أو تحذف أي رسالة.</li>
-          <li>المالك العام يقدر يتابع ويدير كل الصفحات.</li>
+          <li>انشر الرابط: كل اللي يفتحه يقدر يرسل لك نجمة، وما يشوف رسائل أحد.</li>
+          <li>من لوحة الإدارة حط تاريخ فتح الرسائل عندك؛ قبل التاريخ ما تظهر لك الرسائل ولا أسماء المرسلين، وبعده تقدر تثبّت أو تخفي أو تحذف أي رسالة.</li>
+          <li>المالك العام يقدر يتابع الرسائل ويدير كل الصفحات.</li>
         </ul>
       </div>
     </div>
@@ -240,9 +242,8 @@
           <label class="field"><span>العنوان الرئيسي</span><input type="text" id="osTitle" maxlength="70"></label>
           <label class="field"><span>الوصف</span><textarea id="osSubtitle" rows="3" maxlength="180"></textarea></label>
           <label class="field"><span>تغيير الرمز الخاص (اتركه فاضي ما يتغير)</span><input type="text" id="osNewPass" maxlength="60" placeholder="رمز جديد 4 أحرف على الأقل"></label>
-          <label class="field"><span>استقبال رسائل جديدة</span><select id="osAccepting"><option value="true">مفتوح</option><option value="false">مغلق</option></select></label>
-          <label class="field"><span>عرض الرسائل</span><select id="osVisibility"><option value="open">مفتوح الآن</option><option value="locked">مقفل حتى تاريخ</option><option value="admin">للمالك فقط</option></select></label>
-          <label class="field"><span>تاريخ الفتح</span><input type="datetime-local" id="osUnlockDate"></label>
+          <label class="field"><span>تاريخ فتح الرسائل عندك (اتركه فاضي للفتح فوراً)</span><input type="datetime-local" id="osUnlockDate"></label>
+          <p class="tiny-note" style="margin:0">الإرسال مفتوح للجميع دائماً، والرسائل والأسماء لا تظهر لأي زائر. قبل التاريخ المحدد لن تظهر لك الرسائل أيضاً.</p>
           <div class="form-actions"><button class="primary-btn" id="ownerSaveBtn">حفظ الإعدادات</button></div>
         </section>
         <section class="admin-section">
@@ -304,6 +305,18 @@
         <button class="secondary-btn" id="superExportBtn" style="align-self:flex-end">تصدير كل البيانات</button>
       </div>
       <div class="messages-list" id="superPagesList"></div>
+    </div>
+  </div>
+
+  <!-- Super admin: view a page's messages -->
+  <div class="modal" id="superMessagesModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close="superMessagesModal"></div>
+    <div class="modal-card modal-card-wide" role="dialog" aria-modal="true" aria-labelledby="superMessagesTitle">
+      <div class="modal-head">
+        <div><p class="eyebrow">رسائل الصفحة</p><h3 id="superMessagesTitle">الرسائل</h3></div>
+        <button class="icon-btn" data-close="superMessagesModal" aria-label="إغلاق">×</button>
+      </div>
+      <div class="messages-list" id="superMessagesList"></div>
     </div>
   </div>
 

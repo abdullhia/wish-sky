@@ -47,6 +47,16 @@ async function handleApi(request, env, path, url) {
     if (name.length < 2) return json({ error: 'اكتب اسم واضح (حرفين على الأقل).' }, 400);
     if (pass.length < 4) return json({ error: 'الرمز الخاص لازم يكون 4 أحرف على الأقل.' }, 400);
 
+    let unlockDate = '';
+    if (body.unlock_date !== undefined) {
+      const raw = String(body.unlock_date || '').trim().slice(0, 30);
+      if (raw) {
+        const t = new Date(raw);
+        if (Number.isNaN(t.getTime())) return json({ error: 'تاريخ الفتح غير صحيح.' }, 400);
+        unlockDate = t.toISOString();
+      }
+    }
+
     const slug = await uniqueSlug(env);
     const salt = randomHex(16);
     const passHash = await hashPass(pass, salt);
@@ -54,8 +64,8 @@ async function handleApi(request, env, path, url) {
 
     await env.DB.prepare(
       `INSERT INTO pages (slug, name, title, subtitle, pass_salt, pass_hash, accepting, visibility, unlock_date, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, 1, 'open', '', ?)`
-    ).bind(slug, name, title, subtitle, salt, passHash, createdAt).run();
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'admin', ?, ?)`
+    ).bind(slug, name, title, subtitle, salt, passHash, unlockDate, createdAt).run();
 
     const token = await createSession(env, 'page:' + slug);
     return json({ slug, name, title }, 201, [cookieHeader(ownerCookie(slug), token)]);
@@ -80,11 +90,24 @@ async function handleApi(request, env, path, url) {
     const auth = await requireSuper(request, env);
     if (!auth) return json({ error: 'غير مصرح.' }, 401);
     const rows = await env.DB.prepare(
-      `SELECT p.slug, p.name, p.title, p.accepting, p.visibility, p.created_at,
-              (SELECT COUNT(*) FROM messages m WHERE m.slug = p.slug) AS msg_count
+      `SELECT p.slug, p.name, p.title, p.unlock_date, p.created_at,
+              (SELECT COUNT(*) FROM messages m WHERE m.slug = p.slug AND m.hidden = 0) AS msg_count
        FROM pages p ORDER BY p.created_at DESC`
     ).all();
     return json({ pages: rows.results || [] });
+  }
+
+  const superMessages = path.match(/^\/api\/super\/pages\/([a-z0-9-]{2,24})\/messages$/);
+  if (superMessages && method === 'GET') {
+    const auth = await requireSuper(request, env);
+    if (!auth) return json({ error: 'غير مصرح.' }, 401);
+    const pageRow = await env.DB.prepare('SELECT slug, name, unlock_date FROM pages WHERE slug = ?')
+      .bind(superMessages[1]).first();
+    if (!pageRow) return json({ error: 'الصفحة غير موجودة.' }, 404);
+    const messages = (await env.DB.prepare(
+      'SELECT id, name, text, color, created_at, pinned, hidden FROM messages WHERE slug = ? ORDER BY created_at DESC'
+    ).bind(pageRow.slug).all()).results || [];
+    return json({ page: pageRow, messages });
   }
 
   if (path === '/api/super/export' && method === 'GET') {
@@ -133,10 +156,18 @@ async function handleApi(request, env, path, url) {
   if (rest === '/admin' && method === 'GET') {
     const auth = await requireOwner(request, env, slug);
     if (!auth) return json({ error: 'غير مصرح.' }, 401);
+    const unlocked = isUnlocked(page);
+    const countRow = await env.DB.prepare(
+      'SELECT COUNT(*) AS c FROM messages WHERE slug = ? AND hidden = 0'
+    ).bind(slug).first();
+    const starCount = Number(countRow && countRow.c || 0);
+    if (!unlocked) {
+      return json({ page: publicFields(page), messages: [], starCount, locked: true });
+    }
     const messages = (await env.DB.prepare(
       'SELECT * FROM messages WHERE slug = ? ORDER BY created_at DESC'
     ).bind(slug).all()).results || [];
-    return json({ page: publicFields(page), messages });
+    return json({ page: publicFields(page), messages, starCount, locked: false });
   }
 
   if (rest === '/settings' && method === 'PATCH') {
@@ -146,9 +177,14 @@ async function handleApi(request, env, path, url) {
     const name = clean(body.name, MAX_NAME) || page.name;
     const title = clean(body.title, 70) || page.title;
     const subtitle = clean(body.subtitle, 180) || page.subtitle;
-    const accepting = body.accepting === undefined ? page.accepting : (body.accepting ? 1 : 0);
-    const visibility = ['open', 'locked', 'admin'].includes(body.visibility) ? body.visibility : page.visibility;
-    const unlockDate = body.unlock_date === undefined ? page.unlock_date : String(body.unlock_date || '').slice(0, 30);
+    let unlockDate = page.unlock_date;
+    if (body.unlock_date !== undefined) {
+      const raw = String(body.unlock_date || '').trim().slice(0, 30);
+      if (raw && Number.isNaN(new Date(raw).getTime())) {
+        return json({ error: 'تاريخ الفتح غير صحيح.' }, 400);
+      }
+      unlockDate = raw ? new Date(raw).toISOString() : '';
+    }
     let passSalt = page.pass_salt;
     let passHash = page.pass_hash;
     const newPass = String(body.newAdminPass || '').trim();
@@ -157,15 +193,14 @@ async function handleApi(request, env, path, url) {
       passHash = await hashPass(newPass.slice(0, 60), passSalt);
     }
     await env.DB.prepare(
-      `UPDATE pages SET name = ?, title = ?, subtitle = ?, accepting = ?, visibility = ?, unlock_date = ?,
+      `UPDATE pages SET name = ?, title = ?, subtitle = ?, accepting = 1, visibility = 'admin', unlock_date = ?,
        pass_salt = ?, pass_hash = ? WHERE slug = ?`
-    ).bind(name, title, subtitle, accepting, visibility, unlockDate, passSalt, passHash, slug).run();
+    ).bind(name, title, subtitle, unlockDate, passSalt, passHash, slug).run();
     const updated = await env.DB.prepare('SELECT * FROM pages WHERE slug = ?').bind(slug).first();
     return json({ page: publicFields(updated) });
   }
 
   if (rest === '/messages' && method === 'POST') {
-    if (!page.accepting) return json({ error: 'السماء مقفلة حالياً لاستقبال رسائل جديدة.' }, 403);
     const body = await readJson(request);
     const name = clean(body.name, MAX_NAME);
     const text = clean(body.text, MAX_TEXT);
@@ -181,8 +216,9 @@ async function handleApi(request, env, path, url) {
 
   const msgMatch = rest.match(/^\/messages\/([a-f0-9]{10,40})$/);
   if (msgMatch && (method === 'PATCH' || method === 'DELETE')) {
-    const auth = await requireOwner(request, env, slug);
-    if (!auth) return json({ error: 'غير مصرح.' }, 401);
+    const superAuth = await requireSuper(request, env);
+    const ownerUnlocked = (await requireOwner(request, env, slug)) && isUnlocked(page);
+    if (!superAuth && !ownerUnlocked) return json({ error: 'غير مصرح.' }, 401);
     const id = msgMatch[1];
     if (method === 'DELETE') {
       await env.DB.prepare('DELETE FROM messages WHERE id = ? AND slug = ?').bind(id, slug).run();
@@ -211,29 +247,36 @@ async function handleApi(request, env, path, url) {
 async function publicPage(request, env, page) {
   const owner = await requireOwner(request, env, page.slug);
   const superAuth = await requireSuper(request, env);
-  const privileged = !!(owner || superAuth);
+  const canRead = !!(superAuth || (owner && isUnlocked(page)));
+
+  const countRow = await env.DB.prepare(
+    'SELECT COUNT(*) AS c FROM messages WHERE slug = ? AND hidden = 0'
+  ).bind(page.slug).first();
+  const starCount = Number(countRow && countRow.c || 0);
 
   let messages = [];
-  if (canView(page, privileged)) {
+  if (canRead) {
     messages = (await env.DB.prepare(
       'SELECT id, name, text, color, created_at, pinned FROM messages WHERE slug = ? AND hidden = 0 ORDER BY created_at ASC'
     ).bind(page.slug).all()).results || [];
   }
   return json({
-    page: { ...publicFields(page), isOwner: privileged },
+    page: {
+      ...publicFields(page),
+      isOwner: owner,
+      isSuper: superAuth,
+      canRead,
+      locked: !isUnlocked(page)
+    },
+    starCount,
     messages
   });
 }
 
-function canView(page, privileged) {
-  if (privileged) return true;
-  if (page.visibility === 'admin') return false;
-  if (page.visibility === 'locked') {
-    if (!page.unlock_date) return false;
-    const t = new Date(page.unlock_date).getTime();
-    return Number.isFinite(t) ? Date.now() >= t : false;
-  }
-  return true;
+function isUnlocked(page) {
+  if (!page.unlock_date) return true;
+  const t = new Date(page.unlock_date).getTime();
+  return Number.isFinite(t) ? Date.now() >= t : true;
 }
 
 function publicFields(p) {
@@ -242,8 +285,6 @@ function publicFields(p) {
     name: p.name,
     title: p.title,
     subtitle: p.subtitle,
-    accepting: !!p.accepting,
-    visibility: p.visibility,
     unlock_date: p.unlock_date,
     created_at: p.created_at
   };

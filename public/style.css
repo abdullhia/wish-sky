@@ -277,6 +277,13 @@ code{background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px}
 a.mini-btn{text-decoration:none;display:inline-flex;align-items:center}
 code{word-break:break-all}
 .empty-list{color:#aebce0;padding:20px;text-align:center;border:1px dashed rgba(255,255,255,.18);border-radius:14px}
+.locked-box{
+  text-align:center;padding:28px 20px;border-radius:16px;
+  border:1px solid rgba(246,212,122,.25);background:rgba(246,212,122,.06);
+}
+.locked-icon{font-size:34px;margin-bottom:10px}
+.locked-box h5{margin:0 0 10px;font-size:19px;color:#fff3cf;font-family:"Changa","Cairo",sans-serif}
+.locked-box p{margin:6px 0;color:#dbe6ff;line-height:1.8}
 
 /* toast */
 .toast{

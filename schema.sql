@@ -6,7 +6,7 @@ CREATE TABLE IF NOT EXISTS pages (
   pass_salt TEXT NOT NULL,
   pass_hash TEXT NOT NULL,
   accepting INTEGER NOT NULL DEFAULT 1,
-  visibility TEXT NOT NULL DEFAULT 'open',
+  visibility TEXT NOT NULL DEFAULT 'admin',
   unlock_date TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );

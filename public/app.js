@@ -8,6 +8,8 @@
     sky:   '#8ecbff',
     lilac: '#c7a7ff'
   };
+  const COLOR_LIST = Object.keys(COLORS);
+  const MAX_ANON_STARS = 90;
 
   const $ = (id) => document.getElementById(id);
   const starsLayer = $('starsLayer');
@@ -16,10 +18,10 @@
   const toastEl = $('toast');
 
   let slug = null;          // current /p/<slug>
-  let pageData = null;      // { page, messages }
-  let ownerData = null;     // { page, messages } when owner logged in
-  let superData = null;     // { pages }
+  let pageData = null;      // { page, starCount, messages }
+  let ownerData = null;     // { page, messages, starCount, locked }
   let selectedColor = 'gold';
+  let ownerPollTimer = null;
 
   // ---------- boot ----------
   function init() {
@@ -29,14 +31,13 @@
       slug = match[1];
       $('landingView').hidden = true;
       $('pageView').hidden = false;
-      $('skyHeading').textContent = 'نجوم الرسائل';
+      $('skyPanel').hidden = false;
       loadPage();
     } else {
       $('pageView').hidden = true;
       $('landingView').hidden = false;
       $('skyPanel').hidden = true;
       $('manageBtn').hidden = true;
-      $('footerCreateBtn').textContent = 'أنشئ سماك أنت بعد';
     }
     drawSkyCanvas();
     window.addEventListener('resize', debounce(() => {
@@ -46,7 +47,6 @@
   }
 
   function bindUI() {
-    // modals open/close
     $('aboutBtn').addEventListener('click', () => openModal('aboutModal'));
     $('openCreateBtn').addEventListener('click', openCreate);
     $('footerCreateBtn').addEventListener('click', openCreate);
@@ -66,17 +66,16 @@
       if (e.key === 'Escape') document.querySelectorAll('.modal.open').forEach(m => closeModal(m.id));
     });
 
-    // create
     $('createForm').addEventListener('submit', handleCreate);
     $('gotoForm').addEventListener('submit', handleGoto);
 
-    // send
     $('openSendBtn').addEventListener('click', () => {
       if (!pageData) return;
-      if (!pageData.page.accepting || !canView()) {
-        showToast('السماء مقفلة حالياً.');
-        return;
-      }
+      $('sendForm').reset();
+      $('sendError').textContent = '';
+      $('charCount').textContent = '0';
+      selectedColor = 'gold';
+      $('colorPicks').querySelectorAll('.color-pick').forEach(b => b.classList.toggle('selected', b.dataset.color === 'gold'));
       openModal('sendModal');
     });
     $('messageText').addEventListener('input', () => {
@@ -90,7 +89,6 @@
     });
     $('sendForm').addEventListener('submit', handleSend);
 
-    // owner
     $('ownerLoginForm').addEventListener('submit', handleOwnerLogin);
     $('ownerSaveBtn').addEventListener('click', saveOwnerSettings);
     $('ownerLogoutBtn').addEventListener('click', ownerLogout);
@@ -100,7 +98,6 @@
     $('ownerDeletePageBtn').addEventListener('click', deleteOwnerPage);
     $('adminFilter').addEventListener('change', renderAdminMessages);
 
-    // super
     $('superLoginForm').addEventListener('submit', handleSuperLogin);
     $('superLogoutBtn').addEventListener('click', superLogout);
     $('superExportBtn').addEventListener('click', exportAll);
@@ -125,7 +122,7 @@
     try {
       pageData = await api('/api/pages/' + encodeURIComponent(slug));
       renderPage();
-      if (pageData.page.isOwner) {
+      if (pageData.page.isOwner && !pageData.page.isSuper) {
         await loadOwnerData(false);
       }
     } catch (err) {
@@ -147,40 +144,25 @@
     $('pageOwnerTag').textContent = 'سماء ' + p.name;
     $('ownerTitle').textContent = p.title;
     $('ownerSubtitle').textContent = p.subtitle;
-    $('statStars').textContent = String(pageData.messages.length);
-    $('statStatus').textContent = p.accepting ? 'مفتوحة' : 'مغلقة';
+    $('statStars').textContent = String(pageData.starCount || 0);
+    $('statStatus').textContent = 'مفتوحة للإرسال';
+    $('visibilityPill').textContent = p.canRead ? 'أنت تقدر تشوف الرسائل' : 'الرسائل سرية للزوار';
     $('manageBtn').hidden = false;
-    $('manageBtn').textContent = p.isOwner ? 'لوحة الإدارة' : 'هذي سماي؟';
-    $('pageNote').textContent = p.isOwner
-      ? 'أنت صاحب هذه السماء، تقدر تديرها من زر لوحة الإدارة.'
-      : 'الرسائل محفوظة على خادم سماي، وتوصل لصاحب السماء من أي جهاز.';
-    $('skyHint').textContent = canView() ? 'اضغط على أي نجمة لفتح رسالتها.' : 'الرسائل مقفلة حالياً حسب إعداد صاحب السماء.';
+    $('manageBtn').textContent = p.isOwner || p.isSuper ? 'لوحة الإدارة' : 'هذي سماي؟';
+
+    if (p.isOwner) {
+      $('pageNote').textContent = p.locked
+        ? 'الرسائل محفوظة عندك وتفتح في ' + formatDate(p.unlock_date) + ' — قبل الموعد ما تظهر لك ولا لأحد.'
+        : 'أنت صاحب هذه السماء، تقدر تقرأ الرسائل وتديرها من زر لوحة الإدارة.';
+    } else if (p.isSuper) {
+      $('pageNote').textContent = 'أنت المالك العام، تقدر تشوف الرسائل من لوحة المالك العام.';
+    } else {
+      $('pageNote').textContent = 'الرسائل وأسماء المرسلين سرية؛ ما يشوفها إلا صاحب السماء بعد الموعد اللي حطه، والمالك العام.';
+    }
+    $('skyHint').textContent = p.canRead
+      ? 'اضغط على أي نجمة لفتح رسالتها.'
+      : 'نجوم تضيء في السماء، ورسائلها محفوظة لصاحب السماء فقط.';
     renderStars();
-  }
-
-  function canView() {
-    if (!pageData) return false;
-    if (pageData.page.isOwner) return true;
-    const p = pageData.page;
-    if (p.visibility === 'admin') return false;
-    if (p.visibility === 'locked') {
-      if (!p.unlock_date) return false;
-      const t = new Date(p.unlock_date).getTime();
-      return Number.isFinite(t) ? Date.now() >= t : false;
-    }
-    return true;
-  }
-
-  function visibilityLabel() {
-    if (!pageData) return 'العرض: —';
-    const p = pageData.page;
-    if (p.visibility === 'admin') return p.isOwner ? 'العرض: للمالك فقط' : 'العرض: مقفلة';
-    if (p.visibility === 'locked') {
-      const t = p.unlock_date ? new Date(p.unlock_date).getTime() : NaN;
-      const unlocked = Number.isFinite(t) ? Date.now() >= t : false;
-      return unlocked ? 'العرض: مفتوحة' : 'العرض: مقفلة حتى موعد';
-    }
-    return 'العرض: مفتوح';
   }
 
   // ---------- create / goto ----------
@@ -201,7 +183,8 @@
           name: $('crName').value,
           title: $('crTitle').value,
           subtitle: $('crSubtitle').value,
-          adminPass: $('crPass').value
+          adminPass: $('crPass').value,
+          unlock_date: fromLocalInput($('crUnlockDate').value)
         }
       });
       closeModal('createModal');
@@ -224,7 +207,7 @@
     location.href = '/p/' + m[1].toLowerCase();
   }
 
-  // ---------- send ----------
+  // ---------- send (open for everyone) ----------
   async function handleSend(e) {
     e.preventDefault();
     $('sendError').textContent = '';
@@ -237,13 +220,12 @@
           color: selectedColor
         }
       });
-      $('sendForm').reset();
-      $('charCount').textContent = '0';
-      selectedColor = 'gold';
-      $('colorPicks').querySelectorAll('.color-pick').forEach(b => b.classList.toggle('selected', b.dataset.color === 'gold'));
       closeModal('sendModal');
       showToast('وصلت نجمتك ✦');
       await loadPage();
+      if (ownerData && $('ownerModal').classList.contains('open')) {
+        await loadOwnerData(false);
+      }
     } catch (err) {
       $('sendError').textContent = err.message;
     }
@@ -253,45 +235,52 @@
   function renderStars() {
     starsLayer.innerHTML = '';
     if (!pageData) return;
-    const msgs = canView() ? pageData.messages.filter(m => !m.hidden) : [];
-    $('statStars').textContent = String(pageData.messages.length);
-    $('visibilityPill').textContent = visibilityLabel();
+    const canRead = !!pageData.page.canRead;
+    const count = Number(pageData.starCount || 0);
+    $('statStars').textContent = String(count);
 
-    if (!canView()) {
-      emptyState.style.display = 'grid';
-      emptyState.querySelector('p').textContent = pageData.page.visibility === 'locked'
-        ? 'السماء مقفلة حالياً... الرسائل ستظهر في الموعد المحدد.'
-        : 'الرسائل خاصة بصاحب السماء حالياً.';
-      return;
-    }
-    if (msgs.length === 0) {
+    if (count === 0) {
       emptyState.style.display = 'grid';
       emptyState.querySelector('p').textContent = 'لسه السماء هادية... كن أول من يرسل نجمة.';
       return;
     }
     emptyState.style.display = 'none';
 
-    const placed = [];
     const W = skyStage.clientWidth || 600;
     const H = skyStage.clientHeight || 500;
     const padX = 50, padY = 55;
+    const placed = [];
+    const msgs = canRead ? (pageData.messages || []).filter(m => !m.hidden) : [];
+    const total = canRead ? msgs.length : Math.min(count, MAX_ANON_STARS);
 
-    msgs.forEach((msg, index) => {
-      const pos = placeStar(msg.id, index, W, H, padX, padY, placed);
+    if (total === 0) {
+      emptyState.style.display = 'grid';
+      emptyState.querySelector('p').textContent = 'لسه السماء هادية... كن أول من يرسل نجمة.';
+      return;
+    }
+
+    for (let index = 0; index < total; index++) {
+      const msg = canRead ? msgs[index] : null;
+      const seedKey = msg ? msg.id : 'anon-' + index;
+      const pos = placeStar(seedKey, index, W, H, padX, padY, placed);
       placed.push(pos);
+      const color = msg ? (COLORS[msg.color] || COLORS.gold) : COLORS[COLOR_LIST[index % COLOR_LIST.length]];
       const btn = document.createElement('button');
       btn.className = 'star';
       btn.style.left = pos.x + 'px';
       btn.style.top = pos.y + 'px';
-      btn.style.setProperty('--star', COLORS[msg.color] || COLORS.gold);
-      btn.setAttribute('aria-label', 'رسالة من ' + (msg.name || 'مجهول'));
+      btn.style.setProperty('--star', color);
+      btn.setAttribute('aria-label', canRead ? 'رسالة من ' + (msg.name || 'مجهول') : 'نجمة سرية');
       btn.innerHTML =
         '<span class="star-glow"></span>' +
         '<span class="star-shape">✦</span>' +
-        '<span class="star-name">' + escapeHtml(msg.name || 'مجهول') + '</span>';
-      btn.addEventListener('click', () => openMessage(msg));
+        (canRead ? '<span class="star-name">' + escapeHtml(msg.name || 'مجهول') + '</span>' : '');
+      btn.addEventListener('click', () => {
+        if (canRead) openMessage(msg);
+        else showToast('الرسائل وأسماء المرسلين خاصة بصاحب السماء فقط.');
+      });
       starsLayer.appendChild(btn);
-    });
+    }
   }
 
   function placeStar(id, index, W, H, padX, padY, placed) {
@@ -324,6 +313,10 @@
   // ---------- owner ----------
   async function ownerEntry() {
     if (!slug) return;
+    if (pageData && pageData.page.isSuper) {
+      await viewSuperMessages(slug);
+      return;
+    }
     try {
       await loadOwnerData();
       openModal('ownerModal');
@@ -354,11 +347,10 @@
     $('osName').value = p.name;
     $('osTitle').value = p.title;
     $('osSubtitle').value = p.subtitle;
-    $('osAccepting').value = String(!!p.accepting);
-    $('osVisibility').value = p.visibility;
     $('osUnlockDate').value = toLocalInput(p.unlock_date || '');
     $('osNewPass').value = '';
-    $('adminCount').textContent = String(ownerData.messages.length);
+    $('ownerExportBtn').disabled = !!ownerData.locked;
+    $('ownerExportBtn').title = ownerData.locked ? 'تقدر تصدر الرسائل بعد الموعد' : '';
   }
 
   async function handleOwnerLogin(e) {
@@ -384,8 +376,6 @@
         name: $('osName').value,
         title: $('osTitle').value,
         subtitle: $('osSubtitle').value,
-        accepting: $('osAccepting').value === 'true',
-        visibility: $('osVisibility').value,
         unlock_date: fromLocalInput($('osUnlockDate').value)
       };
       if ($('osNewPass').value.trim()) body.newAdminPass = $('osNewPass').value.trim();
@@ -403,6 +393,7 @@
   async function ownerLogout() {
     await api('/api/pages/' + encodeURIComponent(slug) + '/logout', { method: 'POST' });
     ownerData = null;
+    stopOwnerPoll();
     closeModal('ownerModal');
     await loadPage();
     showToast('تم تسجيل الخروج.');
@@ -410,11 +401,25 @@
 
   function renderAdminMessages() {
     if (!ownerData) return;
+    const list = $('messagesList');
+    if (ownerData.locked) {
+      $('adminCount').textContent = String(ownerData.starCount || 0);
+      list.innerHTML =
+        '<div class="locked-box">' +
+          '<div class="locked-icon">🔒</div>' +
+          '<h5>الرسائل مقفلة عندك حتى الموعد</h5>' +
+          '<p>وصلت <strong>' + Number(ownerData.starCount || 0) + '</strong> نجمة، لكن ما تظهر لك الرسائل ولا أسماء المرسلين قبل <strong>' +
+            escapeHtml(formatDate(ownerData.page.unlock_date)) + '</strong>.</p>' +
+          '<p class="tiny-note">الإرسال مفتوح للجميع، والرسائل بتظهر هنا تلقائياً بعد الموعد.</p>' +
+        '</div>';
+      startOwnerPoll();
+      return;
+    }
+    stopOwnerPoll();
     const filter = $('adminFilter').value;
     let msgs = ownerData.messages.slice();
     if (filter === 'pinned') msgs = msgs.filter(m => m.pinned);
     if (filter === 'hidden') msgs = msgs.filter(m => m.hidden);
-    const list = $('messagesList');
     $('adminCount').textContent = String(ownerData.messages.length);
     if (!msgs.length) {
       list.innerHTML = '<div class="empty-list">لا توجد رسائل هنا.</div>';
@@ -443,6 +448,29 @@
     });
   }
 
+  function startOwnerPoll() {
+    if (ownerPollTimer) return;
+    ownerPollTimer = setInterval(async () => {
+      if (!ownerData || !ownerData.locked || !$('ownerModal').classList.contains('open')) {
+        stopOwnerPoll();
+        return;
+      }
+      try {
+        const before = ownerData.starCount;
+        await loadOwnerData(false);
+        if (ownerData && !ownerData.locked) {
+          await loadPage();
+          showToast('انفتحت رسائلك ✦');
+        } else if (ownerData && ownerData.starCount !== before) {
+          renderAdminMessages();
+        }
+      } catch {}
+    }, 30000);
+  }
+  function stopOwnerPoll() {
+    if (ownerPollTimer) { clearInterval(ownerPollTimer); ownerPollTimer = null; }
+  }
+
   async function msgAction(act, id) {
     const url = '/api/pages/' + encodeURIComponent(slug) + '/messages/' + encodeURIComponent(id);
     try {
@@ -459,7 +487,7 @@
   }
 
   function exportOwnerMessages() {
-    if (!ownerData) return;
+    if (!ownerData || ownerData.locked) return;
     downloadJson({ page: ownerData.page, messages: ownerData.messages }, 'wish-sky-' + slug + '.json');
   }
 
@@ -467,6 +495,7 @@
     if (!confirm('سيتم حذف سماك وكل الرسائل نهائياً. متأكد؟')) return;
     try {
       await api('/api/pages/' + encodeURIComponent(slug), { method: 'DELETE' });
+      stopOwnerPoll();
       closeModal('ownerModal');
       location.href = '/';
     } catch (err) { showToast(err.message); }
@@ -486,14 +515,14 @@
   }
 
   async function loadSuperData() {
-    superData = await api('/api/super/pages');
-    renderSuperPages();
-    return superData;
+    const data = await api('/api/super/pages');
+    renderSuperPages(data);
+    return data;
   }
 
-  function renderSuperPages() {
-    if (!superData) return;
-    const pages = superData.pages;
+  function renderSuperPages(data) {
+    if (!data) return;
+    const pages = data.pages;
     $('superPageCount').textContent = String(pages.length);
     $('superMsgCount').textContent = String(pages.reduce((a, p) => a + Number(p.msg_count || 0), 0));
     const box = $('superPagesList');
@@ -503,10 +532,12 @@
         '<span class="msg-dot" style="background:#f6d47a;color:#f6d47a"></span>' +
         '<div>' +
           '<div class="msg-name">' + escapeHtml(p.name) + ' <small style="color:#9fb0d8;font-weight:600">/' + escapeHtml(p.slug) + '</small></div>' +
-          '<div class="msg-meta">' + Number(p.msg_count || 0) + ' رسالة · ' + (p.accepting ? 'مفتوحة' : 'مغلقة') + ' · ' + escapeHtml(formatDate(p.created_at)) + '</div>' +
+          '<div class="msg-meta">' + Number(p.msg_count || 0) + ' رسالة · ' + escapeHtml(formatDate(p.created_at)) +
+            (p.unlock_date ? ' · تفتح لصاحبها: ' + escapeHtml(formatDate(p.unlock_date)) : '') + '</div>' +
         '</div>' +
         '<div class="msg-actions">' +
-          '<a class="mini-btn" href="/p/' + encodeAttr(p.slug) + '">فتح</a>' +
+          '<button class="mini-btn" data-sview="' + escapeAttr(p.slug) + '">عرض الرسائل</button>' +
+          '<a class="mini-btn" href="/p/' + encodeURIComponent(p.slug) + '">فتح</a>' +
           '<button class="mini-btn danger" data-sdel="' + escapeAttr(p.slug) + '">حذف الصفحة</button>' +
         '</div>' +
       '</div>'
@@ -523,6 +554,35 @@
         } catch (err) { showToast(err.message); }
       });
     });
+    box.querySelectorAll('[data-sview]').forEach(b => {
+      b.addEventListener('click', () => viewSuperMessages(b.getAttribute('data-sview')));
+    });
+  }
+
+  async function viewSuperMessages(targetSlug) {
+    try {
+      const data = await api('/api/super/pages/' + encodeURIComponent(targetSlug) + '/messages');
+      $('superMessagesTitle').textContent = 'رسائل ' + data.page.name;
+      const box = $('superMessagesList');
+      if (!data.messages.length) {
+        box.innerHTML = '<div class="empty-list">لا توجد رسائل بعد.</div>';
+      } else {
+        box.innerHTML = data.messages.map(m => {
+          const color = COLORS[m.color] || COLORS.gold;
+          const flags = [m.pinned ? '📌 مثبتة' : '', m.hidden ? '🙈 مخفية' : ''].filter(Boolean).join(' · ');
+          return '' +
+            '<div class="msg-item">' +
+              '<span class="msg-dot" style="background:' + color + ';color:' + color + '"></span>' +
+              '<div>' +
+                '<div class="msg-name">' + escapeHtml(m.name || 'مجهول') + '</div>' +
+                '<div class="msg-text">' + escapeHtml(m.text || '') + '</div>' +
+                '<div class="msg-meta">' + escapeHtml(formatDate(m.created_at)) + (flags ? ' · ' + escapeHtml(flags) : '') + '</div>' +
+              '</div>' +
+            '</div>';
+        }).join('');
+      }
+      openModal('superMessagesModal');
+    } catch (err) { showToast(err.message); }
   }
 
   async function handleSuperLogin(e) {
@@ -533,6 +593,7 @@
       closeModal('superLoginModal');
       await loadSuperData();
       openModal('superModal');
+      if (slug) await loadPage();
       showToast('أهلاً بالمالك العام.');
     } catch (err) {
       $('superLoginError').textContent = err.message;
@@ -541,8 +602,9 @@
 
   async function superLogout() {
     await api('/api/super/logout', { method: 'POST' });
-    superData = null;
     closeModal('superModal');
+    closeModal('superMessagesModal');
+    if (slug) await loadPage();
     showToast('تم تسجيل الخروج.');
   }
 

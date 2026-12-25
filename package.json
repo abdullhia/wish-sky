@@ -1,0 +1,23 @@
+{
+  "name": "wish-sky",
+  "version": "1.0.0",
+  "description": "صفحة شخصية تستقبل رسائل الأصدقاء على شكل نجوم في سماء تفاعلية.",
+  "main": "worker.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abdullhia/wish-sky.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/abdullhia/wish-sky/issues"
+  },
+  "homepage": "https://github.com/abdullhia/wish-sky#readme",
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

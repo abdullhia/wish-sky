@@ -13,6 +13,7 @@
   --shadow:0 20px 60px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{min-height:100%}
 body{
   margin:0;
@@ -103,6 +104,12 @@ code{background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px}
 .danger-btn{background:rgba(255,107,107,.12);color:#ffb0b0;border:1px solid rgba(255,107,107,.35)}
 .tiny-note{margin:16px 0 0;color:#aebce0;font-size:13px;line-height:1.8}
 .tiny-note.center{text-align:center}
+.landing-features{
+  margin-top:28px;display:flex;flex-direction:column;gap:10px;
+  padding-top:18px;border-top:1px solid rgba(255,255,255,.1);
+  color:#dbe6ff;font-weight:600;font-size:15px;
+}
+.landing-features span{color:#f6d47a;margin-left:8px}
 
 /* sky panel */
 .sky-panel{padding:20px;display:flex;flex-direction:column}
@@ -267,6 +274,8 @@ code{background:rgba(255,255,255,.1);padding:2px 6px;border-radius:6px}
 }
 .mini-btn:hover{background:rgba(255,255,255,.09)}
 .mini-btn.danger{color:#ffb7b7;border-color:rgba(255,120,120,.3)}
+a.mini-btn{text-decoration:none;display:inline-flex;align-items:center}
+code{word-break:break-all}
 .empty-list{color:#aebce0;padding:20px;text-align:center;border:1px dashed rgba(255,255,255,.18);border-radius:14px}
 
 /* toast */
